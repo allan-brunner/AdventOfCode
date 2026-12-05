@@ -1,0 +1,108 @@
+import "io";
+import "math";
+
+/// Giant barcodes from the input
+const buttons = readFile("input.txt")
+  .split(" ");
+
+/// Set of reachables number within 3 button presses
+let reachables: Set<Int> = {};
+
+/// Button class with an operand and operator to apply on operand
+class Button {
+  /// Operator
+  let button = "";
+  /// Operand
+  let digits = 0;
+  
+  func init(button: String, digits: Int) {
+    this.button = button;
+    this.digits = digits;
+  }
+  
+  /// Transform a given number into its octal representation
+  func toOctal(n: Int): Int {
+    /// The quotient of the previous division
+    let quotient = n;
+    /// The steps done
+    let step = 0;
+    /// The octal representation
+    let oct = 0;
+    // While the quotient isn't 0
+    while quotient != 0 {
+      // Append the rest of the division ahead of the octal represtation
+      oct = oct + 10 ** step * (quotient % 8);
+      // Integer division by 8 of the quotient
+      quotient = quotient div 8;
+      // Increment the step done
+      step = step + 1;
+    }
+    // Return the octal representation
+    oct
+  }
+  
+  /// Return the number without it's rightmost digit
+  func backspace(n: Int): Int {
+    // Integer division by 10 to remove rightmost digit
+    n div 10
+  }
+  
+  /// Return the number multiply by a factor
+  func mul(n: Int, fac: Int): Int {
+    n * fac
+  }
+  
+  /// Return the number divided by a divisor rounded down
+  func divide(n: Int, dividor: Int): Int {
+    floor(n / dividor)
+  }
+  
+  /// Return the number with `v` occurences replaced by `_to`
+  func replace(n: Int, v: Int, _to: Int): Int {
+    n.toString.replace(v.toString, _to.toString).toInt
+  }
+  
+  /// Apply a button to a digit combination
+  func applyBtn: Int {
+    match this.button[1] {
+      "*" => this.mul(this.digits, this.button[2].toInt),
+      "/" => this.divide(this.digits, this.button[2].toInt),
+      "o" => this.toOctal(this.digits),
+      "b" => this.backspace(this.digits),
+      _ => {
+        if this.button.length == 3 => this.digits * 10 + this.button[1].toInt
+        else => this.replace(this.digits, this.button[1].toInt, this.button[4].toInt)
+      }
+    }
+  }
+}
+
+/// List of buttons to try pressing
+let buttonsToTry = buttons.map(b => Button(b, 0));
+
+// Loop while there is buttons to press
+while !buttonsToTry.isEmpty {
+  /// A button of the list to try pressing
+  const button = buttonsToTry.pop().unwrap();
+  /// Application of the button on the digits
+  const temp = button.applyBtn;
+  
+  // If application's over 9999, button does nothing, skip
+  if temp div 10000 > 0 { continue; }
+  
+  // If application's already reached, no need to retry pressing buttons
+  if reachables.contains(temp) { continue; }
+  
+  // Save obtained digits
+  reachables.add(temp);
+  
+  // Add all buttons to retry pressing
+  buttons.forEach(b => buttonsToTry.push(Button(b, temp)));
+}
+
+/// Sum of the reachables numbers
+let result = 0;
+// Sum every reachable number
+for r in reachables => result = result + r;
+  
+println("Sum of every reachable number: " + result);

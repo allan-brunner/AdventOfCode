@@ -1,0 +1,97 @@
+import "io";
+import "math";
+
+/// Giant barcodes from the input
+const buttons = readFile("input.txt")
+  .split(" ");
+
+/// Set of reachables number within 3 button presses
+let reachables: Set<Int> = {};
+
+/// Transform a given number into its octal representation
+func toOctal(n: Int): Int {
+  /// The quotient of the previous division
+  let quotient = n;
+  /// The steps done
+  let step = 0;
+  /// The octal representation
+  let oct = 0;
+  // While the quotient isn't 0
+  while quotient != 0 {
+    // Append the rest of the division ahead of the octal represtation
+    oct = oct + 10 ** step * (quotient % 8);
+    // Integer division by 8 of the quotient
+    quotient = quotient div 8;
+    // Increment the step done
+    step = step + 1;
+  }
+  // Return the octal representation
+  oct
+}
+
+/// Return the number without it's rightmost digit
+func backspace(n: Int): Int {
+  // Integer division by 10 to remove rightmost digit
+  n div 10
+}
+
+/// Return the number multiply by a factor
+func mul(n: Int, fac: Int): Int {
+  n * fac
+}
+
+/// Return the number divided by a divisor rounded down
+func divide(n: Int, dividor: Int): Int {
+  floor(n / dividor)
+}
+
+/// Return the number with `v` occurences replaced by `_to`
+func replace(n: Int, v: Int, _to: Int): Int {
+  n.toString.replace(v.toString, _to.toString).toInt
+}
+
+/// Apply a button to a digit combination
+func applyBtn(button: String, digits: Int): Int {
+  match button[1] {
+    "*" => mul(digits, button[2].toInt),
+    "/" => divide(digits, button[2].toInt),
+    "o" => toOctal(digits),
+    "b" => backspace(digits),
+    _ => {
+      if button.length == 3 => digits * 10 + button[1].toInt
+      else => replace(digits, button[1].toInt, button[4].toInt)
+    }
+  }
+}
+
+// For each button, press it 1 time
+for b1 in buttons {
+  // Reset digits to 0 before first press
+  /// Digits of the first button
+  let digits = 0;
+  // Apply first button
+  digits = applyBtn(b1, digits);
+  // Save obtained digits
+  reachables.add(digits);
+  // For each buttons, for the second press
+  for b2 in buttons {
+    /// Digits of the second button
+    let dig2 = applyBtn(b2, digits);
+    // Save obtained digits
+    reachables.add(dig2);
+    // For each button, for the third press
+    for b3 in buttons {
+      /// Digits of the third press
+      let dig3 = applyBtn(b3, dig2);
+      // Save obtained digits
+      reachables.add(dig3);
+    }
+  }
+}
+
+/// Sum of the reachables numbers
+let result = 0;
+// Sum every reachable number
+for r in reachables => result = result + r;
+  
+println("Sum of every reachable number: " + result);

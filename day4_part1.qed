@@ -1,0 +1,80 @@
+import "io";
+
+/// List of barcodes from the inputs
+const barcodes = readLines("input.txt")
+  .filter(x => !x.trim.isEmpty);
+
+/// Computes the inimum instructions to print the barcode
+func minInstructions(barcode: String): Int {
+  /// Length of the barcode
+  const n = barcode.length;
+  // Shouldn't happen but if length = 0, returns 0
+  if (n == 0) { return 0; }
+  
+  /// Minimum number of instructions
+  let minK = 0;
+  /// Temporary copy of the barcode
+  let b = barcode;
+  // While the temp barcode still has distinct letters
+  while b.length > 0 {
+    /// Letter being counted
+    const l = b[0];
+    // Remove all the occurences of the letter
+    b = b.replace(l, "");
+    // If letter replaced was a '?', doesn't count
+    if (l != "?") =>
+      // Increment the number of distinct letters
+      // Thus the number of minimum instructions possibles
+      minK = minK + 1;
+  }
+  
+  // If there is only 1 letter or full questions marks
+  // minimum instruction number will always be 1
+  if minK <= 1 { return 1; }
+  
+  // For each possible minimum instructions
+  // from the minimum possible number to the length of the barcode
+  for k in [minK to n] {
+    /// Map of the slot with their char
+    let slotChar: Map<Int, String> = {};
+    /// Flag is k is valid
+    let valid = true;
+    
+    // For each character of the barcode
+    for i in [0 until n] {
+      /// Character at position i
+      const ch = barcode[i];
+      // If charachter's a '?', skip it
+      if ch == "?" { continue; }
+      
+      /// Slot of the potential k
+      const slot = i % k;
+      // If slotchar already has a character in the slot
+      if slotChar.has(slot) {
+        // If the char's in the slot is different
+        if slotChar[slot] != ch { 
+          // k isn't possible, break for next k
+          valid = false;
+          break;
+        }
+      } else => // Slot's empty, char's take it
+        slotChar.set(slot, ch);
+    }
+    
+    // If the k is valid for the barcode, return it
+    if valid { return k; }
+  }
+  
+  // If no k's found, return the barcode length
+  n
+}
+
+/// Number of minimum-instructions to reprint the barcodes
+let instrNb = 0;
+
+// For each barcode
+for barcode in barcodes =>
+  // Add the minimum instructions to the total instructions
+  instrNb = instrNb + minInstructions(barcode);
+  
+println("Total number of instructions: " + instrNb);
