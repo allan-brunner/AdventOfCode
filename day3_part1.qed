@@ -1,0 +1,50 @@
+import "io";
+
+/// 2D array map of the trees in the forest
+const map = readLines("input.txt")
+  .filter(x => !x.trim.isEmpty)
+  .map(x => x.split(""));
+  
+/// Length in y of the forest
+const yn = map.length;
+
+/// 2D point on the X and Y axis
+class Point2D {
+  /// Coordinate on the X-axis
+  let x = 0;
+  /// Coordinate on the Y-axis
+  let y = 0;
+  
+  /// Build a point
+  func init(x: Int, y: Int) {
+    this.x = x;
+    this.y = y;
+  }
+}
+
+/// Number of tree squares
+let nbSquares = 0;
+
+// For each position on the Y-axis of the forest
+for y in [0 until yn] {
+  const xn = map[y].length;
+  // For each position on the X-axis of the forest
+  // for the given position in Y-axis 
+  // (in case the forest isn't a square)
+  for x in [0 until xn] {
+    // If at pos X;Y there isn't a tree, skip
+    if map[y][x] != "#" => { continue; }
+    
+    /// Maximum possible sides
+    const maxSide = xn - x < yn - y ? xn - x : yn - y;
+    // For each possible side, check for a tree square
+    for d in [1 until maxSide] {
+      if map[y][x + d] == "#" &&
+        map[y + d][x] == "#" &&
+        map[y + d][x + d] == "#" 
+          => nbSquares = nbSquares + 1;
+    }
+  }
+}
+
+println("Number of squares: " + nbSquares);

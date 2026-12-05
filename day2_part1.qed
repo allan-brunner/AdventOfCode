@@ -1,0 +1,32 @@
+// Import IO module from QED std lib
+import "io";
+
+/// Base waypoint for same distance computation that for part 1
+const waypoint = "roygbv";
+/// Number of waypoints
+const n = waypoint.length;
+/// Base program from input file
+let program = readFile("input.txt").trim;
+
+/// Current index of the color
+let current = 0;
+/// Total of distance travelled so far
+let total = 0;
+
+for ch in program {
+  /// Target distance in the waypoint pattern
+  const target = waypoint.indexOf(ch);
+  /// Distance until the next occurence of the color waypoint
+  let dist = (target - current + n) % n;
+  // If distance is 0, robot's already on the color, so jump
+  // is necessarily the waypoints length
+  if dist == 0 => dist = n;
+  
+  // Sum the total distance with the jump distance for this iter
+  total = total + dist;
+  // Save the current waypoint the robot's on
+  current = target;
+}
+
+// Print the total distance
+println("Travelled distance: " + total);

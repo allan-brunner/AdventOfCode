@@ -1,0 +1,78 @@
+import "io";
+
+/// 2D array grid of the forest
+const grid = readLines("input.txt")
+  .filter(line => !line.trim.isEmpty)
+  .map(line => line.trim.split(""));
+
+/// Number of rows
+const rows = grid.length;
+
+/// List of trees
+let trees: List<List<Int>> = [];
+// For each row and column, check for a tree
+for r in [0 until rows] {
+  const cols = grid[r].length;
+  for c in [0 until cols] {
+    if grid[r][c] == "#" {
+      trees.push([r, c]);
+    }
+  }
+}
+
+/// Returns true or false whether a tree's mapped
+func hasTree(r: Int, c: Int): Boolean {
+  if r < 0 || r >= rows { return false; }
+  if c < 0 || c >= grid[r].length { return false; }
+  return grid[r][c] == "#";
+}
+
+let directedSides = 0;
+/// Number of trees in the forest
+const n = trees.length;
+
+// For each index of the trees
+for i in [0 until n] {
+  /// Row of the i-th tree
+  const r1 = trees[i][0];
+  /// Column of the i-th tree
+  const c1 = trees[i][1];
+
+  // For each index of trees
+  for j in [0 until n] {
+    // Skip same trees
+    if i == j { continue; }
+    
+    /// Row of the j-th tree
+    const r2 = trees[j][0];
+    /// Column of the j-th tree
+    const c2 = trees[j][1];
+
+    /// Delta of the rows
+    const dr = r2 - r1;
+    /// Delta of the columns
+    const dc = c2 - c1;
+
+    // Perpendicular corners completing the square
+    /// Row of the 3rd tree of the square
+    const r3 = r2 - dc;
+    /// Column of the 3rd tree of the square
+    const c3 = c2 + dr;
+    /// Row of the 4th tree of the square
+    const r4 = r1 - dc;
+    /// Column of the 4th tree of the square
+    const c4 = c1 + dr;
+
+    // Check if tree 3 and 4 are indeed trees
+    if hasTree(r3, c3) && hasTree(r4, c4) {
+      // If so, increment number of sides
+      directedSides = directedSides + 1;
+    }
+  }
+}
+
+// Since we count every sides of squares, number of squares is sides / 4
+// Integer division in the case of a miscalculation
+/// Number of square in the forest
+const nbSquares = directedSides div 4;
+println("Number of squares: " + nbSquares);

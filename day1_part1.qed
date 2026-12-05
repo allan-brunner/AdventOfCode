@@ -1,0 +1,28 @@
+// Import IO module from QED std lib
+import "io";
+
+/// List of IDs from the input file
+const ids = readLines("input.txt")
+  // Filter our empty lines
+  .filter(s => !s.trim.isEmpty)
+  // Convert every IDs from String to Int
+  .map(s => s.toInt);
+
+/// Map of occurences per IDs
+let counts: Map<Int, Int> = Map();
+
+// For each ID in ID list
+for id in ids {
+  // Update count map with incremented occurence count
+  counts.set(id, counts.get(id).unwrapOr(0) + 1);
+}
+
+/// Build a list of the 3 most commons IDs
+const top3 = counts.keys.sortedBy((a, b) => counts[a] > counts[b])[:3];
+/// Compute the product of the top 3 most present IDs
+let product = top3.reduce(1, (acc, id) => acc * id);
+
+// Print the top3 most present IDs
+println(top3);
+// Print the product of the top 3 most present IDs
+println(product);

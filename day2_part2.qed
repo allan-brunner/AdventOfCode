@@ -1,0 +1,61 @@
+// Import IO module from QED std lib
+import "io";
+
+/// Base waypoint for same distance computation that for part 1
+const waypoint = "roygbv";
+/// Rearranged waypoints for maximizing distance
+let rearrangedWp = "rvbgyo";
+
+/// Number of waypoints
+const n = waypoint.length;
+/// Base program from input file
+let program = readFile("input.txt").trim;
+/// Rearranged program for maximizing distance
+let rearrangedPg = "";
+
+// While program isn't fully rearranged
+while program.length > 0 {
+  /// Get letter to find for max dist
+  let letterToRepl = rearrangedWp[0];
+  // If the program still contains the letter
+  // it can rearrange it
+  if program.contains(letterToRepl) {
+    /// Find the first occurence of the letter to replace
+    let place = program.indexOf(letterToRepl);
+    // Take the letter to rearrange and insert it at the end of the current
+    // rearranged program
+    rearrangedPg = rearrangedPg + program[place];
+    /// Get the start of the program without the letter replaced
+    const start = place > 0 ? program[:place] : "";
+    /// Get the end of the program without the letter replaced
+    const end = place < program.length-1 ? program[place+1:] : "";
+    // Rebuild the program with the rearranged letter removed
+    program = start + end;
+  } else {
+    // Else, can't rearrange the program for this letter, remove it
+    rearrangedWp = rearrangedWp[1:];
+  }
+}
+
+/// Current index of the color
+let current = 0;
+/// Total of distance travelled so far
+let total = 0;
+
+for ch in rearrangedPg {
+  /// Target distance in the waypoint pattern
+  const target = waypoint.indexOf(ch);
+  /// Distance until the next occurence of the color waypoint
+  let dist = (target - current + n) % n;
+  // If distance is 0, robot's already on the color, so jump
+  // is necessarily the waypoints length
+  if dist == 0 => dist = n;
+  
+  // Sum the total distance with the jump distance for this iter
+  total = total + dist;
+  // Save the current waypoint the robot's on
+  current = target;
+}
+
+// Print the total distance
+println("Travelled distance: " + total);
