@@ -1,0 +1,204 @@
+import "io";
+import "math";
+
+/// Connection instructions from the input
+const instructions = readLines("input.txt")
+  .filter(x => !x.trim.isEmpty);
+
+/// Adjacency map of light ID -> list of connected light IDs
+let connections: Map<Int, List<Int>> = {};
+
+/// Helper to register an undirected edge between two light IDs
+func addEdge(a: Int, b: Int) {
+  const aList = connections.get(a).unwrapOr([]);
+  if !aList.contains(b) {
+    connections.set(a, aList.appending(b));
+  }
+
+  const bList = connections.get(b).unwrapOr([]);
+  if !bList.contains(a) {
+    connections.set(b, bList.appending(a));
+  }
+}
+
+// Parse each line of the instruction manual
+for instr in instructions {
+  /// Parts of the instruction:
+  /// [0] is the light ID,
+  /// [1] is the comma-separated list of connected light IDs
+  const parts = instr.trim.split("-");
+  if parts.length < 2 { continue; }
+
+  /// Source light ID
+  const fromId = parts[0].trim.toInt;
+  /// Connected light IDs
+  const tos = parts[1].trim.split(",").filter(x => !x.trim.isEmpty);
+
+  for toStr in tos {
+    const toId = toStr.trim.toInt;
+    addEdge(fromId, toId);
+  }
+}
+
+/// Allocates a `size x size` grid initialized with zeros
+func makeEmptyGrid(size: Int): List<List<Int>> {
+  let g: List<List<Int>> = [];
+  for r in [0 until size] {
+    let row: List<Int> = [];
+    for c in [0 until size] {
+      row.push(0);
+    }
+    g.push(row);
+  }
+  return g;
+}
+
+/// Builds an unoriented `n x n` grid iby walking neighbors row by row
+func buildBaseGrid(n: Int): List<List<Int>> {
+  let grid = makeEmptyGrid(n);
+  let placed: Set<Int> = {};
+
+  // Find a corner light to anchor (0, 0)
+  let startCorner = -1;
+  for id in connections.keys {
+    if connections.get(id).unwrapOr([]).length == 2 {
+      startCorner = id;
+      break;
+    }
+  }
+
+  grid[0][0] = startCorner;
+  placed.add(startCorner);
+
+  // Pick one boundary neighbor for (0, 1)
+  const firstStep = connections.get(startCorner).unwrapOr([])[0];
+  grid[0][1] = firstStep;
+  placed.add(firstStep);
+
+  // Walk along the top edge to fill row 0
+  for c in [2 until n] {
+    const prev = grid[0][c - 1];
+    const neighbors = connections.get(prev).unwrapOr([]);
+    for nxt in neighbors {
+      const deg = connections.get(nxt).unwrapOr([]).length;
+      if !placed.contains(nxt) && deg <= 3 {
+        grid[0][c] = nxt;
+        placed.add(nxt);
+        break;
+      }
+    }
+  }
+
+  // Fill remaining rows. Each cell (r, c) is the unique unplaced neighbor of (r - 1, c)
+  for r in [1 until n] {
+    for c in [0 until n] {
+      const above = grid[r - 1][c];
+      const neighbors = connections.get(above).unwrapOr([]);
+      for nxt in neighbors {
+        if !placed.contains(nxt) {
+          grid[r][c] = nxt;
+          placed.add(nxt);
+          break;
+        }
+      }
+    }
+  }
+
+  return grid;
+}
+
+/// Applies one of the 8 square symmetries to `g`
+func transformGrid(g: List<List<Int>>, n: Int, sym: Int): List<List<Int>> {
+  let out = makeEmptyGrid(n);
+  for r in [0 until n] {
+    for c in [0 until n] {
+      let nr = r;
+      let nc = c;
+      if sym == 1 {
+        nr = r;
+        nc = n - 1 - c;
+      } else if sym == 2 {
+        nr = n - 1 - r;
+        nc = c;
+      } else if sym == 3 {
+        nr = n - 1 - r;
+        nc = n - 1 - c;
+      } else if sym == 4 {
+        nr = c;
+        nc = r;
+      } else if sym == 5 {
+        nr = c;
+        nc = n - 1 - r;
+      } else if sym == 6 {
+        nr = n - 1 - c;
+        nc = r;
+      } else if sym == 7 {
+        nr = n - 1 - c;
+        nc = n - 1 - r;
+      }
+      out[nr][nc] = g[r][c];
+    }
+  }
+  return out;
+}
+
+/// Finds the local `[row, col]` indices of `targetId` inside `g`
+func findLightPos(g: List<List<Int>>, targetId: Int): List<Int> {
+  const n = g.length;
+  for r in [0 until n] {
+    for c in [0 until n] {
+      if g[r][c] == targetId {
+        return [r, c];
+      }
+    }
+  }
+  return [-1, -1];
+}
+
+/// Top-left world coordinate offset `(originX, originY)` of `grid[0][0]`
+let originX = 0;
+let originY = 0;
+
+/// Finds the unique grid orientation and world origin matching the 3 fixed lights
+func unfoldGrid: List<List<Int>> {
+  const totalLights = connections.keys.length;
+  let n = 1;
+  while n * n < totalLights {
+    n = n + 1;
+  }
+
+  const base = buildBaseGrid(n);
+
+  for sym in [0 until 8] {
+    const cand = transformGrid(base, n, sym);
+    const p1 = findLightPos(cand, 1);
+    const p2 = findLightPos(cand, 2);
+    const p3 = findLightPos(cand, 3);
+
+    const dx1 = 47 - p1[0];
+    const dy1 = 30 - p1[1];
+    const dx2 = 29 - p2[0];
+    const dy2 = 59 - p2[1];
+    const dx3 = 56 - p3[0];
+    const dy3 = 35 - p3[1];
+
+    if dx1 == dx2 && dx2 == dx3 && dy1 == dy2 && dy2 == dy3 {
+      originX = dx1;
+      originY = dy1;
+      return cand;
+    }
+  }
+
+  return base;
+}
+
+/// Unfolded airfield lighting grid with lights 1, 2, and 3 fixed in place
+const grid = unfoldGrid;
+
+/// Local `[row, col]` position of light 2026 inside the unfolded grid
+const local2026 = findLightPos(grid, 2026);
+/// World coordinates of light 2026
+const worldX = originX + local2026[0];
+const worldY = originY + local2026[1];
+
+println("Coordinates of light 2026: " + worldX + "," + worldY);

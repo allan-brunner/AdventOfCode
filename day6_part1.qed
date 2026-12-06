@@ -1,0 +1,105 @@
+import "io";
+import "math";
+
+/// Connection instructions from the input
+const instructions = readLines("input.txt")
+  .filter(x => !x.trim.isEmpty);
+
+/// Adjacency map of light ID -> list of connected light IDs
+let connections: Map<Int, List<Int>> = {};
+
+/// Helper to register an undirected edge between two light IDs
+func addEdge(a: Int, b: Int) {
+  const aList = connections.get(a).unwrapOr([]);
+  if !aList.contains(b) {
+    connections.set(a, aList.appending(b));
+  }
+
+  const bList = connections.get(b).unwrapOr([]);
+  if !bList.contains(a) {
+    connections.set(b, bList.appending(a));
+  }
+}
+
+// Parse each line of the instruction manual
+for instr in instructions {
+  /// Parts of the instruction:
+  /// [0] is the light ID,
+  /// [1] is the comma-separated list of connected light IDs
+  const parts = instr.trim.split("-");
+  if parts.length < 2 { continue; }
+
+  /// Source light ID
+  const fromId = parts[0].trim.toInt;
+  /// Connected light IDs
+  const tos = parts[1].trim.split(",").filter(x => !x.trim.isEmpty);
+
+  for toStr in tos {
+    const toId = toStr.trim.toInt;
+    addEdge(fromId, toId);
+  }
+}
+
+/// Computes shortest-path distances from `startId` to all reachable lights
+func bfsDistances(startId: Int): Map<Int, Int> {
+  let dist: Map<Int, Int> = {};
+  dist.set(startId, 0);
+
+  let queue: List<Int> = [startId];
+  let head = 0;
+
+  while head < queue.length {
+    const cur = queue[head];
+    head = head + 1;
+    const curDist = dist[cur];
+
+    const neighbors = connections.get(cur).unwrapOr([]);
+    for nxt in neighbors {
+      if !dist.has(nxt) {
+        dist.set(nxt, curDist + 1);
+        queue.push(nxt);
+      }
+    }
+  }
+
+  return dist;
+}
+
+/// Finds the light ID at the exact center of the square grid
+func findMiddleLight: Int {
+  const nodes = connections.keys;
+  if nodes.isEmpty { return -1; }
+
+  // Collect the 4 corner lights
+  let corners: List<Int> = [];
+  for id in nodes {
+    const deg = connections.get(id).unwrapOr([]).length;
+    if deg == 2 {
+      corners.push(id);
+    }
+  }
+
+  let bestId = nodes[0];
+  let bestMaxDist = 999999999;
+
+  for id in nodes {
+    /// Distance from the node to every other one
+    const dist = bfsDistances(id);
+
+    // If the 4 corners are found, the center of a square grid is equidistant from all 4
+    if corners.length == 4 {
+      const d0 = dist.get(corners[0]).unwrapOr(-1);
+      const d1 = dist.get(corners[1]).unwrapOr(-1);
+      const d2 = dist.get(corners[2]).unwrapOr(-1);
+      const d3 = dist.get(corners[3]).unwrapOr(-1);
+      if d0 > 0 && d0 == d1 && d1 == d2 && d2 == d3 {
+        return id;
+      }
+    }
+  }
+  return -1;
+}
+
+/// ID of the light in the middle of the grid
+const middleLight = findMiddleLight;
+println("Middle light ID: " + middleLight);
