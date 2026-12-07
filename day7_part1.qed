@@ -1,0 +1,95 @@
+import "io";
+import "math";
+
+/// Coordinates informations from input
+const coords = readLines("input.txt")
+  .map(x => x.trim)
+  .filter(x => !x.isEmpty);
+  
+/// 2D point coordinates
+class Point2D {
+  private let x = 0;
+  private let y = 0;
+  func init(x: Int, y: Int) {
+    this.x = x;
+    this.y = y;
+  }
+  /// Coordinate on the X-axis
+  func getX: Int => this.x;
+  /// Coordinate on the Y-axis
+  func getY: Int => this.y;
+}
+
+/// Map of locations to their coordinate
+let locations: Map<String, Point2D> = {};
+/// Queue of coordinates lines waiting for dependant points to be determined
+let waitingFor: Deque<List<String>> = Deque();
+  
+// For each coordinate information from the input
+for coord in coords {
+  /// Parts of the coordinate info
+  const parts = coord.split(" ");
+  /// Location subject
+  const location = parts[0];
+  
+  // When coordinate is explicit
+  if parts[2].contains("at") {
+    /// Extracted points in Int
+    const point = parts[3].split(",").map(x => x.trim.toInt);
+    // Register point in the map
+    locations.set(location, Point2D(point[0], point[1]));
+    continue;
+  } else if !parts[2].contains("between") {
+    fromPoint(location, parts[2], parts[4]);
+  } else {
+    const b1 = parts[3];
+    const b2 = parts[5];
+    betweenPoints(location, b1, b2);
+  }
+}
+
+func fromPoint(loc: String, delta: String, ref: String): Void {
+  if locations.has(ref) {
+    const point = delta.split(",").map(x => x.trim.toInt);
+    /// Point of the reference location
+    const rp = locations.get(ref).unwrapOr(Point2D(0, 0));
+    // Delta location point computed from reference location
+    const deltaX = point[0] + rp.getX;
+    const deltaY = point[1] + rp.getY;
+    locations.set(loc, Point2D(deltaX, deltaY));
+  } else => waitingFor.pushBack(["delta", loc, delta, ref]);
+}
+
+func betweenPoints(loc: String, ref1: String, ref2: String): Void {
+  if locations.has(ref1) && locations.has(ref2) {
+    // Points of the reference locations
+    const rp1 = locations.get(ref1).unwrapOr(Point2D(0, 0));
+    const rp2 = locations.get(ref2).unwrapOr(Point2D(0, 0));
+    // Exact halfway point between the two locations
+    const lpx = (rp1.getX + rp2.getX) div 2;
+    const lpy = (rp1.getY + rp2.getY) div 2;
+    locations.set(loc, Point2D(lpx, lpy));
+  } else => waitingFor.pushBack(["between", loc, ref1, ref2]);
+}
+
+/// Consecutive unresolved items seen without resolving a new location
+let stalled = 0;
+
+while !waitingFor.isEmpty {
+  const c = waitingFor.popFront().unwrap();
+  const prevCount = locations.keys.length;
+
+  if c[0] == "delta"
+    => fromPoint(c[1], c[2], c[3])
+  else => betweenPoints(c[1], c[2], c[3]);
+
+  if locations.keys.length > prevCount {
+    stalled = 0;
+  } else {
+    stalled = stalled + 1;
+    if stalled > waitingFor.length { break; }
+  }
+}
+
+const shovelLoc = locations.get("SHOVEL").unwrapOr(Point2D(0, 0));
+println("Shovel location: " + shovelLoc.getX + "," + shovelLoc.getY);

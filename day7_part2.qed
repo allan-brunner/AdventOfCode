@@ -1,0 +1,79 @@
+import "io";
+import "math";
+import "linalg";
+
+/// Coordinate instructions from input
+const coords = readLines("input.txt")
+  .map(x => x.trim)
+  .filter(x => !x.isEmpty);
+
+/// Map of location name -> column index
+let varIndex: Map<String, Int> = {};
+/// List of location names by column index
+let varNames: List<String> = [];
+
+func getVarIdx(name: String): Int {
+  if !varIndex.has(name) {
+    varIndex.set(name, varNames.length);
+    varNames.push(name);
+  }
+  return varIndex.get(name).unwrapOr(0);
+}
+
+/// Parsed equations: [kind, a, b, c, dx, dy]
+/// kind 0: pos[a] = (dx, dy)
+/// kind 1: pos[a] - pos[b] = (dx, dy)
+/// kind 2: 2 * pos[a] - pos[b] - pos[c] = (0, 0)
+let equations: List<List<Int>> = [];
+
+for coord in coords {
+  const parts = coord.split(" ");
+  const a = getVarIdx(parts[0]);
+
+  if parts[2].contains("at") {
+    const pt = parts[3].split(",").map(x => x.trim.toInt);
+    equations.push([0, a, -1, -1, pt[0], pt[1]]);
+  } else if !parts[2].contains("between") {
+    const pt = parts[2].split(",").map(x => x.trim.toInt);
+    const b = getVarIdx(parts[4]);
+    equations.push([1, a, b, -1, pt[0], pt[1]]);
+  } else {
+    const b = getVarIdx(parts[3]);
+    const c = getVarIdx(parts[5]);
+    equations.push([2, a, b, c, 0, 0]);
+  }
+}
+
+const numEqs = equations.length;
+const numVars = varNames.length;
+
+let A = zeros(numEqs, numVars);
+let bx = zeroVec(numEqs);
+let _by = zeroVec(numEqs);
+
+for i in [0 until numEqs] {
+  const eq = equations[i];
+  const kind = eq[0];
+
+  if kind == 0 {
+    A[i, eq[1]] = 1.0;
+    bx[i] = eq[4] * 1.0;
+    _by[i] = eq[5] * 1.0;
+  } else if kind == 1 {
+    A[i, eq[1]] = 1.0;
+    A[i, eq[2]] = -1.0;
+    bx[i] = eq[4] * 1.0;
+    _by[i] = eq[5] * 1.0;
+  } else {
+    A[i, eq[1]] = 2.0;
+    A[i, eq[2]] = -1.0;
+    A[i, eq[3]] = -1.0;
+  }
+}
+
+// Solve A * x = bx and A * y = by
+const solX = solve(A, bx);
+const solY = solve(A, _by);
+
+const xIdx = varIndex.get("X").unwrap();
+println("X location: " + round(solX[xIdx]) + "," + round(solY[xIdx]));
