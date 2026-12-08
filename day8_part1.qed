@@ -1,0 +1,26 @@
+import "io";
+
+/// Coordinate instructions from input
+const passInstr = readLines("input.txt")
+  .map(x => x.trim)
+  .filter(x => !x.isEmpty)
+  .map(x => x.split(": "));
+
+const seed = passInstr[0][1];
+const start: Int = passInstr[1][1].toInt - 1;
+const length: Int = passInstr[2][1].toInt;
+
+let string = seed;
+/// Step index (N-1) of the seed extension process
+let i = 0;
+// While the extended string isn't long enough
+while string.length < start + length {
+  // Pick first the letter from the last position to pick to append
+  // so it reverse the picked part
+  for j in [2 * i to i by -1] {
+    string += string[j];
+  }
+  i++;
+}
+
+println(string[start:start+length]);

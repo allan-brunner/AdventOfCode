@@ -1,0 +1,62 @@
+import "io";
+import "math";
+
+/// Password instructions parsed into `[key, value]` pairs
+const passInstr = readLines("input.txt")
+  .map(x => x.trim)
+  .filter(x => !x.isEmpty)
+  .map(x => x.split(": "));
+
+/// Initial seed string before any extension steps
+const seed = passInstr[0][1];
+
+/// 0-based starting index in the extended string
+const start: Int = passInstr[1][1].toInt - 1 + 100000000000000;
+
+/// Length of the password's characters to extract starting at `start`
+const length: Int = passInstr[2][1].toInt;
+
+/// Returns the character at 0-based index `pos` in the extended string
+/// by tracing `pos` backwards to the original `seed`
+func charAt(pos: Int): String {
+  const seedLen = seed.length;
+  let p = pos;
+
+  // Keep jumping backwards until `p` lands inside the original seed
+  while p >= seedLen {
+    /// Distance past the end of the initial seed
+    const d = p - seedLen;
+
+    // Step N appends N characters, so before step N there are
+    // T(N - 1) = N * (N - 1) / 2 appended characters.
+    // Find the unique step N such that:
+    //   N * (N - 1) / 2 <= d < N * (N + 1) / 2
+    let n = floor((2.0 * d).sqrt);
+    if n < 1 { n = 1; }
+
+    // Correct any +/-1 floating-point inaccuracy from `sqrt` with exact integer math
+    while (n * (n + 1)) div 2 <= d {
+      n++;
+    }
+    while (n * (n - 1)) div 2 > d {
+      n--;
+    }
+
+    // 0-based offset of `p` inside step N's appended block (0 <= k < n)
+    const k = d - (n * (n - 1)) div 2;
+
+    // Step N copied indices [n - 1 ... 2n - 2] in reverse order,
+    // so offset `k` came from source index (2n - 2) - k
+    p = (2 * n - 2) - k;
+  }
+
+  return seed[p];
+}
+
+/// Extracted password substring of length `length`
+let result = "";
+for offset in [0 until length] {
+  result += charAt(start + offset);
+}
+
+println(result);
