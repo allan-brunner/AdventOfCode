@@ -1,0 +1,238 @@
+import "io";
+
+/// Broken board from input file
+const rawLines = readLines("input.txt")
+  .map(x => x.trim)
+  .filter(x => !x.isEmpty);
+
+const height = rawLines.length;
+const width = rawLines[0].length;
+const totalCells = height * width;
+
+const UP = 1;
+const DOWN = 2;
+const LEFT = 4;
+const RIGHT = 8;
+
+// | = 3 (1|2), - = 12 (4|8), F = 10 (2|8), 7 = 6 (2|4), L = 9 (1|8), J = 5 (1|4)
+const wireMasks = [3, 12, 10, 6, 9, 5];
+
+func charToMask(s: String): Int => match s {
+  "#" => -1,
+  "." => 0,
+  "|" => 3,
+  "-" => 12,
+  "F" => 10,
+  "7" => 6,
+  "L" => 9,
+  "J" => 5,
+  _   => 0,
+};
+
+func maskToScore(m: Int): Int => match m {
+  3  => 2,
+  12 => 3,
+  10 => 5,
+  6  => 7,
+  9  => 11,
+  5  => 13,
+  _  => 0,
+};
+
+func maskToChar(m: Int): String => match m {
+  -1 => "#",
+  0  => ".",
+  3  => "|",
+  12 => "-",
+  10 => "F",
+  6  => "7",
+  9  => "L",
+  5  => "J",
+  _  => ".",
+};
+
+let board: List<Int> = rawLines.flatMap(line => line.split("").map(charToMask));
+const totalTraceTiles = board.filter(m => m != -1).length;
+
+func enqueueNeighbors(idx: Int, inout q: Deque<Int>) {
+  const x = idx % width;
+  const y = idx div width;
+  if y > 0 && board[idx - width] == 0          { q.pushBack(idx - width); }
+  if y < height - 1 && board[idx + width] == 0 { q.pushBack(idx + width); }
+  if x > 0 && board[idx - 1] == 0              { q.pushBack(idx - 1); }
+  if x < width - 1 && board[idx + 1] == 0      { q.pushBack(idx + 1); }
+}
+
+/// Computes [mustMask, mustCount, possMask, possCount] for given cell
+func analyzeCell(idx: Int): List<Int> {
+  const x = idx % width;
+  const y = idx div width;
+  let mustMask = 0;
+  let mustCount = 0;
+  let possMask = 0;
+  let possCount = 0;
+
+  if y > 0 {
+    const u = board[idx - width];
+    if u == 0 {
+      possMask |= UP; possCount++;
+    } else if u > 0 && (u & DOWN) != 0 {
+      mustMask |= UP; mustCount++;
+      possMask |= UP; possCount++;
+    }
+  }
+  if y < height - 1 {
+    const d = board[idx + width];
+    if d == 0 {
+      possMask |= DOWN; possCount++;
+    } else if d > 0 && (d & UP) != 0 {
+      mustMask |= DOWN; mustCount++;
+      possMask |= DOWN; possCount++;
+    }
+  }
+  if x > 0 {
+    const l = board[idx - 1];
+    if l == 0 {
+      possMask |= LEFT; possCount++;
+    } else if l > 0 && (l & RIGHT) != 0 {
+      mustMask |= LEFT; mustCount++;
+      possMask |= LEFT; possCount++;
+    }
+  }
+  if x < width - 1 {
+    const r = board[idx + 1];
+    if r == 0 {
+      possMask |= RIGHT; possCount++;
+    } else if r > 0 && (r & LEFT) != 0 {
+      mustMask |= RIGHT; mustCount++;
+      possMask |= RIGHT; possCount++;
+    }
+  }
+
+  return [mustMask, mustCount, possMask, possCount];
+}
+
+func isValidChain(startIdx: Int): Boolean {
+  const m0 = board[startIdx];
+  if m0 <= 0 { return true; }
+
+  let cur = -1;
+  if (m0 & UP) != 0 { cur = startIdx - width; }
+  else if (m0 & DOWN) != 0 { cur = startIdx + width; }
+  else if (m0 & LEFT) != 0 { cur = startIdx - 1; }
+  else { cur = startIdx + 1; }
+
+  let prev = startIdx;
+  let steps = 1;
+
+  while cur != startIdx {
+    const mc = board[cur];
+    if mc == 0 { return true; }
+    if mc == -1 { return false; }
+
+    let nxt = -1;
+    if (mc & UP) != 0 && cur - width != prev { nxt = cur - width; }
+    else if (mc & DOWN) != 0 && cur + width != prev { nxt = cur + width; }
+    else if (mc & LEFT) != 0 && cur - 1 != prev { nxt = cur - 1; }
+    else if (mc & RIGHT) != 0 && cur + 1 != prev { nxt = cur + 1; }
+    else { return false; }
+
+    prev = cur;
+    cur = nxt;
+    steps++;
+  }
+
+  return steps == totalTraceTiles;
+}
+
+func propagate(inout q: Deque<Int>, inout undo: List<Int>): Boolean {
+  while !q.isEmpty {
+    const idx = q.popFront().unwrapOr(0);
+    if board[idx] != 0 { continue; }
+
+    const info = analyzeCell(idx);
+    const mustMask = info[0];
+    const mustCount = info[1];
+    const possMask = info[2];
+    const possCount = info[3];
+
+    if mustCount > 2 || possCount < 2 { return false; }
+
+    if mustCount == 2 || possCount == 2 {
+      board[idx] = mustCount == 2 ? mustMask : possMask;
+      undo.push(idx);
+      if !isValidChain(idx) { return false; }
+      enqueueNeighbors(idx, inout q);
+    }
+  }
+  return true;
+}
+
+func rollback(undo: List<Int>) {
+  for idx in undo {
+    board[idx] = 0;
+  }
+}
+
+func solve(inout q: Deque<Int>): Boolean {
+  let undo: List<Int> = [];
+  if !propagate(inout q, inout undo) {
+    rollback(undo);
+    return false;
+  }
+
+  let bestIdx = -1;
+  let bestOpts: List<Int> = [];
+
+  for idx in [0 until totalCells] {
+    if board[idx] != 0 { continue; }
+    const info = analyzeCell(idx);
+    const mustMask = info[0];
+    const mustCount = info[1];
+    const possMask = info[2];
+    const possCount = info[3];
+
+    if mustCount > 2 || possCount < 2 {
+      rollback(undo);
+      return false;
+    }
+
+    const opts = wireMasks.filter(m => (m & mustMask) == mustMask && (m & possMask) == m);
+    if bestIdx == -1 || opts.length < bestOpts.length {
+      bestIdx = idx;
+      bestOpts = opts;
+      if bestOpts.length == 2 { break; }
+    }
+  }
+
+  if bestIdx == -1 { return true; }
+
+  for choice in bestOpts {
+    board[bestIdx] = choice;
+    if isValidChain(bestIdx) {
+      let nextQ: Deque<Int> = Deque();
+      enqueueNeighbors(bestIdx, inout nextQ);
+      if solve(inout nextQ) { return true; }
+    }
+    board[bestIdx] = 0;
+  }
+
+  rollback(undo);
+  return false;
+}
+
+let initQ: Deque<Int> = Deque();
+for idx in [0 until totalCells] {
+  if board[idx] == 0 { initQ.pushBack(idx); }
+}
+
+if solve(inout initQ) {
+  let result = 0;
+  for y in [0 until height] {
+    for x in [0 until width] {
+      const m = board[y * width + x];
+      result += (1 + y + 1000 * x) * maskToScore(m);
+    }
+  }
+  println("Microseconds to print: " + result);
+} else => println("Failed to solve board");

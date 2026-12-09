@@ -1,0 +1,161 @@
+import "io";
+
+/// Broken board from input file
+let brokenBoard = readLines("input.txt")
+  .filter(x => !x.trim.isEmpty)
+  .map(l => l.split("").map(Trace.fromString));
+
+enum Trace {
+  Damaged,
+  Obstruction,
+  Vertical,
+  Horizontal,
+  BotToRight,
+  LeftToBot,
+  TopToRight,
+  LeftToTop,
+
+  func toInt: Int => match this {
+    Trace.Damaged | Trace.Obstruction => 0,
+    Trace.Vertical => 2,
+    Trace.Horizontal => 3,
+    Trace.BotToRight => 5,
+    Trace.LeftToBot => 7,
+    Trace.TopToRight => 11,
+    Trace.LeftToTop => 13,
+  };
+
+  func connectsUp: Boolean => match this {
+    Trace.Vertical | Trace.TopToRight | Trace.LeftToTop => true,
+    _ => false,
+  };
+  func connectsDown: Boolean => match this {
+    Trace.Vertical | Trace.BotToRight | Trace.LeftToBot => true,
+    _ => false,
+  };
+  func connectsLeft: Boolean => match this {
+    Trace.Horizontal | Trace.LeftToBot | Trace.LeftToTop => true,
+    _ => false,
+  };
+  func connectsRight: Boolean => match this {
+    Trace.Horizontal | Trace.BotToRight | Trace.TopToRight => true,
+    _ => false,
+  };
+
+  static func *(l: Int, r: Trace): Int {
+    l * r.toInt
+  }
+
+  static func fromString(s: String): Trace => match s {
+    "." => Trace.Damaged,
+    "#" => Trace.Obstruction,
+    "|" => Trace.Vertical,
+    "-" => Trace.Horizontal,
+    "F" => Trace.BotToRight,
+    "7" => Trace.LeftToBot,
+    "L" => Trace.TopToRight,
+    "J" => Trace.LeftToTop,
+    _ => Trace.Damaged,
+  };
+
+  static func fromMask(mask: Int): Trace => match mask {
+    3  => Trace.Vertical,
+    12 => Trace.Horizontal,
+    10 => Trace.BotToRight,
+    6  => Trace.LeftToBot,
+    9  => Trace.TopToRight,
+    5  => Trace.LeftToTop,
+    _  => Trace.Damaged,
+  };
+}
+
+const height = brokenBoard.length;
+const width = brokenBoard[0].length;
+
+func tileAt(x: Int, y: Int): Trace {
+  if y < 0 || y >= height || x < 0 || x >= width {
+    return Trace.Obstruction;
+  }
+  return brokenBoard[y][x];
+}
+
+let changed = true;
+while changed {
+  changed = false;
+
+  for y in [0 until height] {
+    for x in [0 until width] {
+      if brokenBoard[y][x] != Trace.Damaged { continue; }
+
+      let mustMask = 0;
+      let mustCount = 0;
+      let possibleMask = 0;
+      let possibleCount = 0;
+
+      // UP (1)
+      const up = tileAt(x, y - 1);
+      if up == Trace.Damaged {
+        possibleMask += 1;
+        possibleCount++;
+      } else if up.connectsDown {
+        mustMask += 1;
+        mustCount++;
+        possibleMask += 1;
+        possibleCount++;
+      }
+
+      // DOWN (2)
+      const down = tileAt(x, y + 1);
+      if down == Trace.Damaged {
+        possibleMask += 2;
+        possibleCount++;
+      } else if down.connectsUp {
+        mustMask += 2;
+        mustCount++;
+        possibleMask += 2;
+        possibleCount++;
+      }
+
+      // LEFT (4)
+      const left = tileAt(x - 1, y);
+      if left == Trace.Damaged {
+        possibleMask += 4;
+        possibleCount++;
+      } else if left.connectsRight {
+        mustMask += 4;
+        mustCount++;
+        possibleMask += 4;
+        possibleCount++;
+      }
+
+      // RIGHT (8)
+      const right = tileAt(x + 1, y);
+      if right == Trace.Damaged {
+        possibleMask += 8;
+        possibleCount++;
+      } else if right.connectsLeft {
+        mustMask += 8;
+        mustCount++;
+        possibleMask += 8;
+        possibleCount++;
+      }
+
+      if mustCount == 2 {
+        brokenBoard[y][x] = Trace.fromMask(mustMask);
+        changed = true;
+      } else if possibleCount == 2 {
+        brokenBoard[y][x] = Trace.fromMask(possibleMask);
+        changed = true;
+      }
+    }
+  }
+}
+
+let result = 0;
+for y in [0 until height] {
+  for x in [0 until width] {
+    result += (1 + y + 1000 * x) * brokenBoard[y][x];
+  }
+}
+
+println("Microseconds to print: " + result);
