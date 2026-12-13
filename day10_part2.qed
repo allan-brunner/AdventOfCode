@@ -1,0 +1,167 @@
+import "io";
+
+const rawLines = readLines("input.txt").map(x => x.trim);
+
+// Split input into regions
+let regions: List<List<String>> = [];
+let startIdx = 0;
+let curIdx = 0;
+for line in rawLines {
+  if line.isEmpty {
+    if curIdx > startIdx {
+      regions.push(rawLines[startIdx:curIdx]);
+    }
+    startIdx = ++curIdx;
+  } else {
+    curIdx++;
+  }
+}
+if curIdx > startIdx {
+  regions.push(rawLines[startIdx:curIdx]);
+}
+
+func solveRegion(region: List<String>): Int {
+  const height = region.length;
+  const width = region[0].length;
+
+  let gridId: List<Int> = [];
+  let numWalkable = 0;
+  let startRobots: List<Int> = [];
+  let shelters: List<Int> = [];
+
+  for y in [0 until height] {
+    for x in [0 until width] {
+      const ch = region[y][x];
+      if ch == "#" {
+        gridId.push(-1);
+      } else {
+        const id = numWalkable;
+        numWalkable++;
+        gridId.push(id);
+        if ch == "@" { startRobots.push(id); }
+        if ch == "S" { shelters.push(id); }
+      }
+    }
+  }
+
+  const numRobots = startRobots.length;
+  const base = numWalkable;
+
+  let moveL: List<Int> = [];
+  let moveR: List<Int> = [];
+  let moveU: List<Int> = [];
+  let moveD: List<Int> = [];
+
+  for y in [0 until height] {
+    for x in [0 until width] {
+      const id = gridId[y * width + x];
+      if id == -1 { continue; }
+
+      const lId = (x > 0) ? gridId[y * width + (x - 1)] : -1;
+      const rId = (x < width - 1) ? gridId[y * width + (x + 1)] : -1;
+      const uId = (y > 0) ? gridId[(y - 1) * width + x] : -1;
+      const dId = (y < height - 1) ? gridId[(y + 1) * width + x] : -1;
+
+      moveL.push(lId != -1 ? lId : id);
+      moveR.push(rId != -1 ? rId : id);
+      moveU.push(uId != -1 ? uId : id);
+      moveD.push(dId != -1 ? dId : id);
+    }
+  }
+  const moves = [moveL, moveR, moveU, moveD];
+
+  let dist: List<Int> = [];
+  for _ in [0 until numWalkable] { dist.push(999999); }
+
+  let bfsQ: List<Int> = [];
+  let head = 0;
+  for s in shelters {
+    dist[s] = 0;
+    bfsQ.push(s);
+  }
+
+  while head < bfsQ.length {
+    const u = bfsQ[head];
+    head++;
+    const nd = dist[u] + 1;
+
+    const n0 = moveL[u];
+    if nd < dist[n0] { dist[n0] = nd; bfsQ.push(n0); }
+    const n1 = moveR[u];
+    if nd < dist[n1] { dist[n1] = nd; bfsQ.push(n1); }
+    const n2 = moveU[u];
+    if nd < dist[n2] { dist[n2] = nd; bfsQ.push(n2); }
+    const n3 = moveD[u];
+    if nd < dist[n3] { dist[n3] = nd; bfsQ.push(n3); }
+  }
+
+  let startState = 0;
+  let h0 = 0;
+  let mult = 1;
+  for r in [0 until numRobots] {
+    const pos = startRobots[r];
+    startState += pos * mult;
+    mult *= base;
+    if dist[pos] > h0 { h0 = dist[pos]; }
+  }
+
+  let buckets: List<List<Int>> = [];
+  for _ in [0 to h0] { buckets.push([]); }
+  buckets[h0].push(startState);
+
+  let bestG: Map<Int, Int> = {};
+  bestG.set(startState, 0);
+
+  let curF = h0;
+
+  while curF < buckets.length {
+    if buckets[curF].isEmpty {
+      curF++;
+      continue;
+    }
+
+    const state = buckets[curF].pop().unwrapOr(0);
+    const g = bestG.get(state).unwrapOr(0);
+
+    if curF == g {
+      return g;
+    }
+
+    const ng = g + 1;
+
+    for dir in [0 until 4] {
+      const table = moves[dir];
+      let rem = state;
+      let nextState = 0;
+      let m = 1;
+      let h = 0;
+
+      for _ in [0 until numRobots] {
+        const p = rem % base;
+        rem = rem div base;
+        const np = table[p];
+        nextState += np * m;
+        m *= base;
+        const d = dist[np];
+        if d > h { h = d; }
+      }
+
+      if ng < bestG.get(nextState).unwrapOr(999999) {
+        bestG.set(nextState, ng);
+        const nf = ng + h;
+        while buckets.length <= nf {
+          buckets.push([]);
+        }
+        buckets[nf].push(nextState);
+      }
+    }
+  }
+
+  return 0;
+}
+
+let result = 1;
+for region in regions {
+  result *= solveRegion(region);
+}
+println("Minimum instructions: ${result}");
