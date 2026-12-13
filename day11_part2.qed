@@ -1,0 +1,84 @@
+import "io";
+
+/// Logistics instructions from the input
+const logistics = readLines("input.txt")
+  .map(x => x.trim)
+  .filter(x => !x.isEmpty)
+  .map(l => l.split(" "));
+
+func minBig(a: BigInt, b: BigInt): BigInt => a < b ? a : b;
+func maxBig(a: BigInt, b: BigInt): BigInt => a > b ? a : b;
+
+func mergeIntervals(intervals: List<(BigInt, BigInt)>): List<(BigInt, BigInt)> {
+  if intervals.isEmpty { return []; }
+
+  const sorted = intervals.sortedBy((a, b) => a.0 < b.0);
+  let merged: List<(BigInt, BigInt)> = [sorted[0]];
+
+  for i in [1 until sorted.length] {
+    const cur = sorted[i];
+    const lastIdx = merged.length - 1;
+    const last = merged[lastIdx];
+
+    if cur.0 ≤ last.1 + 1 {
+      merged[lastIdx] = (last.0, maxBig(last.1, cur.1));
+    } else {
+      merged.push(cur);
+    }
+  }
+
+  return merged;
+}
+
+let intervals: List<(BigInt, BigInt)> = [(2026, 2026)];
+
+∀ logistic ∈ logistics.reverse() {
+  let next: List<(BigInt, BigInt)> = [];
+  const hasCond = logistic.length > 5;
+  const comp = hasCond ? logistic[7] : "";
+  const ref: BigInt = hasCond ? logistic[8].toBigInt : 0;
+
+  ∀ (lo, hi) ∈ intervals {
+    let ranLo: BigInt = 0;
+    let ranHi: BigInt = 0;
+
+    if logistic[2] ≠ "acc" {
+      const operand = logistic[2].toBigInt;
+      ranLo = operand - hi;
+      ranHi = operand - lo;
+    } else {
+      const operand = logistic[4].toBigInt;
+      ranLo = lo - operand;
+      ranHi = hi - operand;
+    }
+
+    if !hasCond {
+      next.push((ranLo, ranHi));
+    } else {
+      if comp == ">" {
+        const sHi = minBig(hi, ref);
+        if lo ≤ sHi { next.push((lo, sHi)); }
+      } else {
+        const sLo = maxBig(lo, ref);
+        if sLo ≤ hi { next.push((sLo, hi)); }
+      }
+
+      if comp == ">" {
+        const rLo = maxBig(ranLo, ref + 1);
+        if rLo ≤ ranHi { next.push((rLo, ranHi)); }
+      } else {
+        const rHi = minBig(ranHi, ref - 1);
+        if ranLo ≤ rHi { next.push((ranLo, rHi)); }
+      }
+    }
+  }
+
+  intervals = mergeIntervals(next);
+}
+
+let total: BigInt = 0;
+∀ (lo, hi) ∈ intervals {
+  total += hi - lo + 1;
+}
+
+println("Logistics software reports ${total}");

@@ -1,0 +1,36 @@
+import "io";
+
+/// Regions from the input
+const logistics = readLines("input.txt")
+  .map(x => x.trim)
+  .filter(x => !x.isEmpty)
+  .map(l => l.split(" "));
+
+let acc: BigInt = 2026;
+
+∀ logistic ∈ logistics {
+  if logistic.length > 5 {
+    let comp = ">";
+    let ref: BigInt = 0;
+    if logistic[7] ≠ ">" {
+      comp = "<";
+    }
+    
+    ref = logistic[8].toBigInt;
+    if (comp == ">" ∧ acc < ref) ∨
+      (comp == "<" ∧ acc > ref) {
+      continue;
+    }
+  }
+  
+  let operand: BigInt = 0;
+  if logistic[2] ≠ "acc" {
+    operand = logistic[2].toBigInt;
+    acc = operand - acc;
+  } else { 
+    operand = logistic[4].toBigInt;
+    acc += operand;
+  }
+}
+
+println("Logistics software reports ${acc}");
